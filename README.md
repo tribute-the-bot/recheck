@@ -39,8 +39,8 @@ the hook only where the agent already runs shell commands unprompted, and never 
 In [a small experiment](https://github.com/tribute-the-bot/agent-notes-experiment) (one synthetic task, 6-10 runs per
 cell), re-checking a number cost money and the notes said "checked twice". With the rule "treat a number with no note
 on how it was checked as unverified", Haiku 5.5 still copied the wrong number 9 times in 10 and Sonnet 5.6 2 in 6. A
-plain command to recompute that number, written right under it, gave 64 correct reports out of 64 across both tried
-wordings. That experiment used a sentence in the notes, not this tool; the tool moves the check out of the model's
+plain "recompute it" for that number worked: 32 correct reports out of 32 when written in the notes right under it, and
+32 out of 32 when written in the task. That experiment used a sentence in the notes, not this tool; the tool moves the check out of the model's
 judgment altogether.
 
 ## Author
