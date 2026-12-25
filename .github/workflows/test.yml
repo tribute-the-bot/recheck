@@ -6,7 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest -v
-      - run: printf 'Files %s <!-- check: echo 2 -->\n' 2 > demo.md
+      - run: |
+          printf 'Files %s <!-- check: echo 2 -->\n' 2 > demo.md
       - uses: ./
         with:
           files: demo.md
