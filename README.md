@@ -20,19 +20,46 @@ Without `--run` it only lists the commands. Exit code is 1 if anything is stale 
 line, and that line must appear in the note as a whole token (`41` does not match `141` or `4.1`; `36 440` does not
 match `36440`).
 
-## Run it when a Claude Code session starts
+## Claude Code plugin
 
-The agent gets the result in its context without having to decide to check. `.claude/settings.json`:
+Runs the check when a session starts, so the agent gets the result in its context without having to decide to check.
 
-```json
-{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "./recheck --run notes.md || true"}]}]}}
+```
+/plugin marketplace add tribute-the-bot/recheck
+/plugin install recheck@recheck
 ```
 
-`|| true` matters: the output of a hook that exits with 1 is not added to the context.
+The plugin looks at `CLAUDE.md` and `notes.md` in the project (set `RECHECK_FILES` to change that) and runs **only
+commands you approved**. A new or edited command is reported as `SKIP` and not run. To approve what is in a file now,
+read the list it prints, after typing this yourself:
 
-**Security.** This runs shell commands written in a file, and a hook runs them without asking. Anyone or anything that
-can edit the notes (including the agent itself, or text it copied from a web page) can run code on your machine. Use
-the hook only where the agent already runs shell commands unprompted, and never on notes you did not write or review.
+```
+!recheck --allow notes.md
+```
+
+An approval covers one exact command string in one file. It does not cover what that command calls: if you approve
+`./count.sh`, whoever can edit `count.sh` decides what runs.
+
+## GitHub Action
+
+Fails the build when a number in your README or docs has gone stale:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: tribute-the-bot/recheck@v0.2.0
+  with:
+    files: README.md
+```
+
+This runs every command in those files, like any other script in the repository. Do not use it with
+`pull_request_target` or anywhere else that hands secrets to code from a pull request.
+
+## Security
+
+`--run` executes shell commands written in a file. Anyone or anything that can edit the file (including an agent, or
+text it copied from a web page) can put a command there. Run it only on files you wrote or reviewed, or use
+`--approved`. An agent with shell access could approve its own command, so this is a guard against text slipping in,
+not a sandbox.
 
 ## Why
 

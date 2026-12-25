@@ -4,8 +4,9 @@
 A line in a notes file may carry its own proof:
     - Tests passing: 41 <!-- check: pytest -q 2>/dev/null | grep -oP '\\d+(?= passed)' -->
 `recheck --run notes.md` runs each command and compares its output with the line.
+`recheck --allow notes.md` approves the commands now in the file; `--approved` runs only those.
 """
-import argparse, os, re, signal, subprocess, sys
+import argparse, hashlib, os, re, signal, subprocess, sys
 
 CHECK = re.compile(r'<!--\s*check:\s*(.+?)\s*-->')
 
@@ -13,14 +14,36 @@ def found(value, text):
     """Is value in text as a whole token (41 is not in 141, 4.1 or -41)?"""
     return re.search(rf'(?<![\w-])(?<!\d[.,]){re.escape(value)}(?!\w)(?![.,]\d)', text) is not None
 
+def allow_file():
+    return os.environ.get('RECHECK_ALLOW') or os.path.expanduser('~/.config/recheck/allowed')
+
+def key(path, cmd):
+    """An approval covers one exact command in one file."""
+    return hashlib.sha256(f'{os.path.realpath(path)}\0{cmd}'.encode('utf-8', 'surrogateescape')).hexdigest()
+
+def approved():
+    try:
+        with open(allow_file(), encoding='ascii') as f:
+            return set(f.read().split())
+    except FileNotFoundError:
+        return set()
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('files', nargs='+')
-    ap.add_argument('--run', action='store_true', help='execute the commands (without it they are only listed)')
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--run', action='store_true', help='execute the commands (without it they are only listed)')
+    mode.add_argument('--approved', action='store_true', help='execute only approved commands, report the rest')
+    mode.add_argument('--allow', action='store_true', help='show the commands in the files and approve them')
+    ap.add_argument('--ignore-missing', action='store_true', help='skip files that do not exist')
     ap.add_argument('--timeout', type=float, default=60, help='seconds per command (default 60)')
     a = ap.parse_args(argv)
     bad = 0
+    ok = approved() if a.approved else set()
+    new = []
     for path in a.files:
+        if a.ignore_missing and not os.path.exists(path):
+            continue
         try:
             with open(path, encoding='utf-8') as f:
                 lines = f.read().splitlines()
@@ -29,7 +52,12 @@ def main(argv=None):
         for n, line in enumerate(lines, 1):
             for cmd in CHECK.findall(line):
                 where, text = f'{path}:{n}', CHECK.sub('', line).strip()
-                if not a.run:
+                if a.allow:
+                    print(f'allow {where}: {cmd}'); new.append(key(path, cmd)); continue
+                if a.approved:
+                    if key(path, cmd) not in ok:
+                        print(f'SKIP  {where}: not approved, not run: {cmd}'); bad += 1; continue
+                elif not a.run:
                     print(f'{where}: {cmd}'); continue
                 p = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                      errors='replace', stdin=subprocess.DEVNULL, start_new_session=True)
@@ -47,6 +75,10 @@ def main(argv=None):
                     print(f'OK    {where}: {out}')
                 else:
                     print(f'STALE {where}: now {out}, note says: {text}'); bad += 1
+    if new:
+        os.makedirs(os.path.dirname(os.path.abspath(allow_file())), exist_ok=True)
+        with open(allow_file(), 'a', encoding='ascii') as f:
+            f.writelines(k + '\n' for k in new)
     return 1 if bad else 0
 
 if __name__ == '__main__':

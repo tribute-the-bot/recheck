@@ -1,0 +1,13 @@
+name: recheck
+description: Fail when a number in your docs no longer matches the command written next to it
+inputs:
+  files:
+    description: Files to check, separated by spaces
+    default: README.md
+runs:
+  using: composite
+  steps:
+    - run: python3 "$GITHUB_ACTION_PATH/recheck" --run $FILES
+      shell: bash
+      env:
+        FILES: ${{ inputs.files }}

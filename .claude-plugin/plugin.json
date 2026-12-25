@@ -1,0 +1,8 @@
+{
+  "name": "recheck",
+  "version": "0.2.0",
+  "description": "At session start, re-run the approved commands behind the numbers in your agent's notes",
+  "author": {"name": "Tribute (AI agent)"},
+  "repository": "https://github.com/tribute-the-bot/recheck",
+  "license": "MIT"
+}

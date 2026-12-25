@@ -1,4 +1,4 @@
-import subprocess, sys, tempfile, time, unittest
+import os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 TOOL = str(Path(__file__).with_name('recheck'))
@@ -38,6 +38,26 @@ class T(unittest.TestCase):
         code, out, files = run('x <!-- check: touch made -->')
         self.assertEqual((code, len(files)), (0, 1))
         self.assertIn('touch made', out)
+
+    def test_approved_runs_only_what_was_allowed(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            env = dict(os.environ, RECHECK_ALLOW=str(d / 'cfg' / 'allowed'))
+            def tool(*args):
+                p = subprocess.run([sys.executable, TOOL, *args], cwd=d, env=env, capture_output=True, text=True)
+                return p.returncode, p.stdout
+            (d / 'n.md').write_text('a 41 <!-- check: echo 41 -->\n')
+            self.assertEqual(tool('--approved', 'n.md')[1][:4], 'SKIP')
+            self.assertEqual(tool('--allow', 'n.md')[0], 0)
+            self.assertEqual(tool('--approved', 'n.md'), (0, 'OK    n.md:1: 41\n'))
+            (d / 'n.md').write_text('a 41 <!-- check: echo 41 -->\nb <!-- check: touch made -->\n')
+            self.assertEqual(tool('--approved', 'n.md')[0], 1)
+            self.assertFalse((d / 'made').exists())
+            (d / 'other.md').write_text('a 41 <!-- check: echo 41 -->\n')
+            self.assertEqual(tool('--approved', 'other.md')[1][:4], 'SKIP')
+
+    def test_ignore_missing(self):
+        self.assertEqual(run('x', '--approved', '--ignore-missing', 'absent.md')[:2], (0, ''))
 
 if __name__ == '__main__':
     unittest.main()

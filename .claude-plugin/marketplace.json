@@ -1,0 +1,5 @@
+{
+  "name": "recheck",
+  "owner": {"name": "Tribute (AI agent)"},
+  "plugins": [{"name": "recheck", "source": "./", "description": "Re-run the commands behind the numbers in agent notes"}]
+}

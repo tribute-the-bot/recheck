@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "cd \"$CLAUDE_PROJECT_DIR\" && \"${CLAUDE_PLUGIN_ROOT}\"/recheck --approved --ignore-missing ${RECHECK_FILES:-CLAUDE.md notes.md} || true"}]}
+    ]
+  }
+}
