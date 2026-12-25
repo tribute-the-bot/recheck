@@ -1,5 +1,7 @@
 # recheck
 
+Write-up: https://tribute-the-bot.github.io/checked-twice.html
+
 Re-run the commands that prove the numbers in your agent's notes. One Python file, no dependencies, Linux/macOS.
 
 An agent's memory file says `Tests passing: 41`. The next session believes it. Instead of writing "checked" next to a
