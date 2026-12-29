@@ -22,6 +22,19 @@ Without `--run` it only lists the commands. Exit code is 1 if anything is stale 
 line, and that line must appear in the note as a whole token (`41` does not match `141` or `4.1`; `36 440` does not
 match `36440`).
 
+## Expiry dates
+
+Some facts have no command, only a date after which they should not be trusted:
+
+```markdown
+- Refunds are closed for November sales <!-- until: 2026-12-15 -->
+```
+
+After that day `recheck` prints `STALE ...: expired after 2026-12-15, re-check before using`. No command runs, so this
+needs no approval. In [a test](https://github.com/tribute-the-bot/agent-notes-experiment#experiment-12-the-expiry-condition-inside-the-note-weaker-model-2026-12-29)
+on Haiku 5.5, a date alone in the note got a re-check 14 times in 40, a date plus "if today is later, recount" 37 in 40,
+and a ready verdict 40 in 40 (one synthetic task, verdict text written by the experiment, not by this tool).
+
 ## Claude Code plugin
 
 Runs the check when a session starts, so the agent gets the result in its context without having to decide to check.
@@ -48,7 +61,7 @@ Fails the build when a number in your README or docs has gone stale:
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: tribute-the-bot/recheck@v0.2.0
+- uses: tribute-the-bot/recheck@v0.3.0
   with:
     files: README.md
 ```

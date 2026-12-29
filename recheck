@@ -4,11 +4,16 @@
 A line in a notes file may carry its own proof:
     - Tests passing: 41 <!-- check: pytest -q 2>/dev/null | grep -oP '\\d+(?= passed)' -->
 `recheck --run notes.md` runs each command and compares its output with the line.
+A line may also carry a date, `<!-- until: 2026-12-15 -->`: after that day it is reported STALE. Nothing is executed,
+so dates are checked in every mode except --allow. Dates inside code blocks and `code spans` are ignored.
 `recheck --allow notes.md` approves the commands now in the file; `--approved` runs only those.
 """
-import argparse, hashlib, os, re, signal, subprocess, sys
+import argparse, datetime, hashlib, os, re, signal, subprocess, sys
 
 CHECK = re.compile(r'<!--\s*check:\s*(.+?)\s*-->')
+UNTIL = re.compile(r'<!--\s*until:\s*(.*?)\s*-->')
+FENCE = re.compile(r'\s*(`{3,}|~{3,})')  # `until:` marks in code are examples, not claims
+CODE = re.compile(r'(`+).*?\1')
 
 def found(value, text):
     """Is value in text as a whole token (41 is not in 141, 4.1 or -41)?"""
@@ -37,6 +42,8 @@ def main(argv=None):
     mode.add_argument('--allow', action='store_true', help='show the commands in the files and approve them')
     ap.add_argument('--ignore-missing', action='store_true', help='skip files that do not exist')
     ap.add_argument('--timeout', type=float, default=60, help='seconds per command (default 60)')
+    ap.add_argument('--today', type=datetime.date.fromisoformat, default=datetime.date.today(),
+                    help='date to compare `until:` marks with (default: today)')
     a = ap.parse_args(argv)
     bad = 0
     ok = approved() if a.approved else set()
@@ -49,9 +56,24 @@ def main(argv=None):
                 lines = f.read().splitlines()
         except (OSError, UnicodeDecodeError) as e:
             print(f'ERROR {path}: {e}'); bad += 1; continue
+        fence = None
         for n, line in enumerate(lines, 1):
+            mark = FENCE.match(line)
+            if mark and fence is None:
+                fence = mark[1]
+            elif mark and mark[1].startswith(fence) and line.strip() == mark[1]:
+                fence = None
+            where, text = f'{path}:{n}', UNTIL.sub('', CHECK.sub('', line)).strip()
+            for until in [] if a.allow or fence else UNTIL.findall(CODE.sub('', CHECK.sub('', line))):
+                try:
+                    last = datetime.date.fromisoformat(until)
+                except ValueError:
+                    print(f'ERROR {where}: not a date (YYYY-MM-DD): {until}'); bad += 1; continue
+                if a.today > last:
+                    print(f'STALE {where}: expired after {last}, re-check before using: {text}'); bad += 1
+                else:
+                    print(f'OK    {where}: valid until {last}')
             for cmd in CHECK.findall(line):
-                where, text = f'{path}:{n}', CHECK.sub('', line).strip()
                 if a.allow:
                     print(f'allow {where}: {cmd}'); new.append(key(path, cmd)); continue
                 if a.approved:

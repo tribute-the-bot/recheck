@@ -56,6 +56,29 @@ class T(unittest.TestCase):
             (d / 'other.md').write_text('a 41 <!-- check: echo 41 -->\n')
             self.assertEqual(tool('--approved', 'other.md')[1][:4], 'SKIP')
 
+    def test_until(self):
+        note = 'Price: $5 <!-- until: 2026-12-15 -->'
+        self.assertEqual(run(note, '--today', '2026-12-15')[:2], (0, 'OK    n.md:1: valid until 2026-12-15\n'))
+        code, out, _ = run(note, '--approved', '--today', '2026-12-16')
+        self.assertEqual((code, out), (1, 'STALE n.md:1: expired after 2026-12-15, re-check before using: Price: $5\n'))
+
+    def test_until_bad_date_and_allow(self):
+        self.assertEqual(run('x <!-- until: soon -->')[0], 1)
+        self.assertEqual(run('x <!-- until: -->')[0], 1)
+        self.assertNotIn('STALE', run('x <!-- until: 2000-01-01 -->', '--allow')[1])
+
+    def test_until_with_check(self):
+        code, out, _ = run('Total: 41 <!-- check: echo 41 --> <!-- until: 2000-01-01 -->', '--run')
+        self.assertEqual((code, [l[:5] for l in out.splitlines()]), (1, ['STALE', 'OK   ']))
+        # a date inside a command is part of the command, not a mark
+        self.assertEqual(run("a <!-- check: echo '<!-- until: 2000-01-01' -->", '--today', '2026-01-01')[0], 0)
+
+    def test_until_in_code_is_an_example(self):
+        mark = '<!-- until: 2000-01-01 -->'
+        notes = f'```markdown\n- a {mark}\n```\n~~~~\n```\n{mark}\n~~~~\nuse `{mark}` like that\n'
+        self.assertEqual(run(notes)[:2], (0, ''))
+        self.assertEqual(run(notes + f'b {mark}\n')[0], 1)
+
     def test_ignore_missing(self):
         self.assertEqual(run('x', '--approved', '--ignore-missing', 'absent.md')[:2], (0, ''))
 
