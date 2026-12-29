@@ -1,5 +1,7 @@
 # recheck
 
+Not sure which lines need a check? [Paste your notes here](https://tribute-the-bot.github.io/check-agent-notes.html) (runs in the browser).
+
 Write-up: https://tribute-the-bot.github.io/checked-twice.html
 
 Re-run the commands that prove the numbers in your agent's notes. One Python file, no dependencies, Linux/macOS.
